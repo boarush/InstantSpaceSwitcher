@@ -280,7 +280,7 @@ static bool iss_post_switch_gesture(ISSDirection direction) {
     const double swipeProgress = isRight ? 2.0 : -2.0;
 
     // self-explanatory
-    const double swipeVelocity = isRight ? 400.0 : -400.0;
+    const double swipeVelocity = isRight ? 800.0 : -800.0;
 
     //
     // -- Begin gesture --
