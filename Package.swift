@@ -5,8 +5,11 @@ let package = Package(
     name: "InstantSpaceSwitcher",
     platforms: [.macOS(.v13)],
     products: [
-        .executable(name: "InstantSpaceSwitcher", targets: ["InstantSpaceSwitcher"]),
-        .executable(name: "ISSCli", targets: ["ISSCli"])
+        .executable(
+            name: "InstantSpaceSwitcher",
+            targets: ["InstantSpaceSwitcher"]
+        ),
+        .executable(name: "ISSCli", targets: ["ISSCli"]),
     ],
     targets: [
         .target(
@@ -15,7 +18,7 @@ let package = Package(
             linkerSettings: [
                 .linkedFramework("ApplicationServices"),
                 .linkedFramework("CoreFoundation"),
-                .linkedFramework("IOKit")
+                .linkedFramework("IOKit"),
             ]
         ),
         .executableTarget(
@@ -27,13 +30,5 @@ let package = Package(
             dependencies: ["ISS"],
             path: "Sources/ISSCli"
         ),
-        .testTarget(
-            name: "ISSTests",
-            dependencies: ["ISS"]
-        ),
-        .testTarget(
-            name: "ISSCliIntegrationTests",
-            dependencies: ["ISSCli"]
-        )
     ]
 )

@@ -49,10 +49,15 @@ typedef CF_ENUM(uint16_t, CGGestureMotion) {
 typedef int32_t CGSConnectionID;
 typedef uint64_t CGSSpaceID;
 
-extern CFArrayRef CGSCopyManagedDisplaySpaces(CGSConnectionID connection, CFStringRef display) __attribute__((weak_import));
-extern CFStringRef CGSCopyActiveMenuBarDisplayIdentifier(CGSConnectionID connection) __attribute__((weak_import));
+extern CFArrayRef CGSCopyManagedDisplaySpaces(CGSConnectionID connection,
+                                              CFStringRef display)
+    __attribute__((weak_import));
+extern CFStringRef
+CGSCopyActiveMenuBarDisplayIdentifier(CGSConnectionID connection)
+    __attribute__((weak_import));
 extern CGSConnectionID CGSMainConnectionID(void) __attribute__((weak_import));
-extern CGSSpaceID CGSGetActiveSpace(CGSConnectionID connection) __attribute__((weak_import));
+extern CGSSpaceID CGSGetActiveSpace(CGSConnectionID connection)
+    __attribute__((weak_import));
 
 static CFMachPortRef globalTap = NULL;
 static CFRunLoopSourceRef globalSource = NULL;
@@ -61,13 +66,16 @@ static bool extract_space_info_from_display(CFDictionaryRef displayDict,
                                             CGSSpaceID activeSpace,
                                             bool hasActiveSpace,
                                             ISSSpaceInfo *outInfo);
-static bool load_space_info_for_display(ISSSpaceInfo *info, bool useCursorDisplay);
+static bool load_space_info_for_display(ISSSpaceInfo *info,
+                                        bool useCursorDisplay);
 static bool iss_post_switch_gesture(ISSDirection direction);
-static bool iss_switch_with_info(const ISSSpaceInfo *info, ISSDirection direction);
-static bool iss_should_block_switch(const ISSSpaceInfo *info, ISSDirection direction);
+static bool iss_switch_with_info(const ISSSpaceInfo *info,
+                                 ISSDirection direction);
+static bool iss_should_block_switch(const ISSSpaceInfo *info,
+                                    ISSDirection direction);
 
 // Event tap callback (required but can be empty)
-static CGEventRef eventTapCallback(CGEventTapProxy proxy, CGEventType type, 
+static CGEventRef eventTapCallback(CGEventTapProxy proxy, CGEventType type,
                                    CGEventRef event, void *refcon) {
     (void)proxy;
     (void)type;
@@ -76,8 +84,7 @@ static CGEventRef eventTapCallback(CGEventTapProxy proxy, CGEventType type,
 }
 
 static bool cgs_symbols_available(void) {
-    return (&CGSMainConnectionID != NULL) &&
-           (&CGSGetActiveSpace != NULL) &&
+    return (&CGSMainConnectionID != NULL) && (&CGSGetActiveSpace != NULL) &&
            (&CGSCopyManagedDisplaySpaces != NULL);
 }
 
@@ -89,24 +96,31 @@ static bool extract_space_info_from_display(CFDictionaryRef displayDict,
         return false;
     }
 
-    const void *spacesValue = CFDictionaryGetValue(displayDict, CFSTR("Spaces"));
+    const void *spacesValue =
+        CFDictionaryGetValue(displayDict, CFSTR("Spaces"));
     if (!spacesValue || CFGetTypeID(spacesValue) != CFArrayGetTypeID()) {
         return false;
     }
 
     // Try to get current space from display dict (more accurate per-display)
     CGSSpaceID displayActiveSpace = 0;
-    const void *currentSpaceValue = CFDictionaryGetValue(displayDict, CFSTR("Current Space"));
-    if (currentSpaceValue && CFGetTypeID(currentSpaceValue) == CFDictionaryGetTypeID()) {
+    const void *currentSpaceValue =
+        CFDictionaryGetValue(displayDict, CFSTR("Current Space"));
+    if (currentSpaceValue &&
+        CFGetTypeID(currentSpaceValue) == CFDictionaryGetTypeID()) {
         CFDictionaryRef currentSpaceDict = (CFDictionaryRef)currentSpaceValue;
-        CFNumberRef currentSpaceID = (CFNumberRef)CFDictionaryGetValue(currentSpaceDict, CFSTR("id64"));
-        if (currentSpaceID && CFGetTypeID(currentSpaceID) == CFNumberGetTypeID()) {
-            CFNumberGetValue(currentSpaceID, kCFNumberSInt64Type, &displayActiveSpace);
+        CFNumberRef currentSpaceID =
+            (CFNumberRef)CFDictionaryGetValue(currentSpaceDict, CFSTR("id64"));
+        if (currentSpaceID &&
+            CFGetTypeID(currentSpaceID) == CFNumberGetTypeID()) {
+            CFNumberGetValue(currentSpaceID, kCFNumberSInt64Type,
+                             &displayActiveSpace);
         }
     }
-    
+
     // Use display-specific active space if available, otherwise use global
-    CGSSpaceID targetActiveSpace = displayActiveSpace != 0 ? displayActiveSpace : activeSpace;
+    CGSSpaceID targetActiveSpace =
+        displayActiveSpace != 0 ? displayActiveSpace : activeSpace;
     bool hasTargetActiveSpace = displayActiveSpace != 0 || hasActiveSpace;
 
     CFArrayRef spaces = (CFArrayRef)spacesValue;
@@ -123,14 +137,16 @@ static bool extract_space_info_from_display(CFDictionaryRef displayDict,
         }
 
         CFDictionaryRef spaceDict = (CFDictionaryRef)spaceValue;
-        CFNumberRef idNumber = (CFNumberRef)CFDictionaryGetValue(spaceDict, CFSTR("id64"));
+        CFNumberRef idNumber =
+            (CFNumberRef)CFDictionaryGetValue(spaceDict, CFSTR("id64"));
         if (!idNumber || CFGetTypeID(idNumber) != CFNumberGetTypeID()) {
             continue;
         }
 
         CGSSpaceID candidate = 0;
         if (CFNumberGetValue(idNumber, kCFNumberSInt64Type, &candidate)) {
-            if (!foundActive && hasTargetActiveSpace && candidate == targetActiveSpace) {
+            if (!foundActive && hasTargetActiveSpace &&
+                candidate == targetActiveSpace) {
                 activeIndex = totalSpaces;
                 foundActive = true;
             }
@@ -147,7 +163,8 @@ static bool extract_space_info_from_display(CFDictionaryRef displayDict,
     return true;
 }
 
-static bool load_space_info_for_display(ISSSpaceInfo *info, bool useCursorDisplay) {
+static bool load_space_info_for_display(ISSSpaceInfo *info,
+                                        bool useCursorDisplay) {
     if (!cgs_symbols_available()) {
         fprintf(stderr, "ISS: required CGS symbols missing\n");
         return false;
@@ -173,18 +190,21 @@ static bool load_space_info_for_display(ISSSpaceInfo *info, bool useCursorDispla
 
     // Get display identifier based on mode
     CFStringRef activeDisplayIdentifier = NULL;
-    
+
     if (useCursorDisplay) {
         // Get display where cursor is located
         CGEventRef tempEvent = CGEventCreate(NULL);
         CGPoint cursorLocation = CGEventGetLocation(tempEvent);
         CFRelease(tempEvent);
-        
+
         CGDirectDisplayID cursorDisplay = 0;
         uint32_t cursorDisplayCount = 0;
-        
-        if (CGGetDisplaysWithPoint(cursorLocation, 1, &cursorDisplay, &cursorDisplayCount) == kCGErrorSuccess && cursorDisplayCount > 0) {
-            CFUUIDRef displayUUID = CGDisplayCreateUUIDFromDisplayID(cursorDisplay);
+
+        if (CGGetDisplaysWithPoint(cursorLocation, 1, &cursorDisplay,
+                                   &cursorDisplayCount) == kCGErrorSuccess &&
+            cursorDisplayCount > 0) {
+            CFUUIDRef displayUUID =
+                CGDisplayCreateUUIDFromDisplayID(cursorDisplay);
             if (displayUUID) {
                 activeDisplayIdentifier = CFUUIDCreateString(NULL, displayUUID);
                 CFRelease(displayUUID);
@@ -193,11 +213,13 @@ static bool load_space_info_for_display(ISSSpaceInfo *info, bool useCursorDispla
     } else {
         // Get menubar display
         if (&CGSCopyActiveMenuBarDisplayIdentifier != NULL) {
-            activeDisplayIdentifier = CGSCopyActiveMenuBarDisplayIdentifier(connection);
+            activeDisplayIdentifier =
+                CGSCopyActiveMenuBarDisplayIdentifier(connection);
         }
     }
 
-    CFArrayRef displays = CGSCopyManagedDisplaySpaces(connection, activeDisplayIdentifier);
+    CFArrayRef displays =
+        CGSCopyManagedDisplaySpaces(connection, activeDisplayIdentifier);
     if (!displays && activeDisplayIdentifier) {
         displays = CGSCopyManagedDisplaySpaces(connection, NULL);
     }
@@ -214,7 +236,8 @@ static bool load_space_info_for_display(ISSSpaceInfo *info, bool useCursorDispla
 
     for (CFIndex i = 0; i < displayCount; i++) {
         const void *displayValue = CFArrayGetValueAtIndex(displays, i);
-        if (!displayValue || CFGetTypeID(displayValue) != CFDictionaryGetTypeID()) {
+        if (!displayValue ||
+            CFGetTypeID(displayValue) != CFDictionaryGetTypeID()) {
             continue;
         }
 
@@ -228,8 +251,10 @@ static bool load_space_info_for_display(ISSSpaceInfo *info, bool useCursorDispla
             continue;
         }
 
-        CFStringRef identifier = (CFStringRef)CFDictionaryGetValue(displayDict, CFSTR("Display Identifier"));
-        if (identifier && CFGetTypeID(identifier) == CFStringGetTypeID() && CFEqual(identifier, activeDisplayIdentifier)) {
+        CFStringRef identifier = (CFStringRef)CFDictionaryGetValue(
+            displayDict, CFSTR("Display Identifier"));
+        if (identifier && CFGetTypeID(identifier) == CFStringGetTypeID() &&
+            CFEqual(identifier, activeDisplayIdentifier)) {
             targetDisplay = displayDict;
         }
     }
@@ -240,7 +265,8 @@ static bool load_space_info_for_display(ISSSpaceInfo *info, bool useCursorDispla
 
     bool success = false;
     if (targetDisplay) {
-        success = extract_space_info_from_display(targetDisplay, activeSpace, hasActiveSpace, info);
+        success = extract_space_info_from_display(targetDisplay, activeSpace,
+                                                  hasActiveSpace, info);
     }
 
     if (activeDisplayIdentifier) {
@@ -251,7 +277,8 @@ static bool load_space_info_for_display(ISSSpaceInfo *info, bool useCursorDispla
     return success;
 }
 
-static bool iss_should_block_switch(const ISSSpaceInfo *info, ISSDirection direction) {
+static bool iss_should_block_switch(const ISSSpaceInfo *info,
+                                    ISSDirection direction) {
     if (!info) {
         return false;
     }
@@ -297,10 +324,14 @@ static bool iss_post_switch_gesture(ISSDirection direction) {
         return false;
     }
     CGEventSetIntegerValueField(evB, kCGSEventTypeField, kCGSEventDockControl);
-    CGEventSetIntegerValueField(evB, kCGEventGestureHIDType, kIOHIDEventTypeDockSwipe);
-    CGEventSetIntegerValueField(evB, kCGEventGesturePhase, kCGSGesturePhaseBegan);
-    CGEventSetIntegerValueField(evB, kCGEventScrollGestureFlagBits, scrollGestureFlagDirection);
-    CGEventSetIntegerValueField(evB, kCGEventGestureSwipeMotion, kCGGestureMotionHorizontal);
+    CGEventSetIntegerValueField(evB, kCGEventGestureHIDType,
+                                kIOHIDEventTypeDockSwipe);
+    CGEventSetIntegerValueField(evB, kCGEventGesturePhase,
+                                kCGSGesturePhaseBegan);
+    CGEventSetIntegerValueField(evB, kCGEventScrollGestureFlagBits,
+                                scrollGestureFlagDirection);
+    CGEventSetIntegerValueField(evB, kCGEventGestureSwipeMotion,
+                                kCGGestureMotionHorizontal);
     CGEventSetDoubleValueField(evB, kCGEventGestureScrollY, 0);
     // Cannot explain this
     CGEventSetDoubleValueField(evB, kCGEventGestureZoomDeltaX, FLT_TRUE_MIN);
@@ -325,13 +356,19 @@ static bool iss_post_switch_gesture(ISSDirection direction) {
         return false;
     }
     CGEventSetIntegerValueField(evB, kCGSEventTypeField, kCGSEventDockControl);
-    CGEventSetIntegerValueField(evB, kCGEventGestureHIDType, kIOHIDEventTypeDockSwipe);
-    CGEventSetIntegerValueField(evB, kCGEventGesturePhase, kCGSGesturePhaseEnded);
-    CGEventSetDoubleValueField(evB, kCGEventGestureSwipeProgress, swipeProgress);
-    CGEventSetIntegerValueField(evB, kCGEventScrollGestureFlagBits, scrollGestureFlagDirection);
-    CGEventSetIntegerValueField(evB, kCGEventGestureSwipeMotion, kCGGestureMotionHorizontal);
+    CGEventSetIntegerValueField(evB, kCGEventGestureHIDType,
+                                kIOHIDEventTypeDockSwipe);
+    CGEventSetIntegerValueField(evB, kCGEventGesturePhase,
+                                kCGSGesturePhaseEnded);
+    CGEventSetDoubleValueField(evB, kCGEventGestureSwipeProgress,
+                               swipeProgress);
+    CGEventSetIntegerValueField(evB, kCGEventScrollGestureFlagBits,
+                                scrollGestureFlagDirection);
+    CGEventSetIntegerValueField(evB, kCGEventGestureSwipeMotion,
+                                kCGGestureMotionHorizontal);
     CGEventSetDoubleValueField(evB, kCGEventGestureScrollY, 0);
-    CGEventSetDoubleValueField(evB, kCGEventGestureSwipeVelocityX, swipeVelocity);
+    CGEventSetDoubleValueField(evB, kCGEventGestureSwipeVelocityX,
+                               swipeVelocity);
     CGEventSetDoubleValueField(evB, kCGEventGestureSwipeVelocityY, 0);
     // Cannot explain this
     CGEventSetDoubleValueField(evB, kCGEventGestureZoomDeltaX, FLT_TRUE_MIN);
@@ -349,15 +386,11 @@ bool iss_init(void) {
         return true;
     }
 
-    CGEventMask mask = CGEventMaskBit(kCGEventKeyDown) | CGEventMaskBit(kCGEventKeyUp);
-    globalTap = CGEventTapCreate(
-        kCGSessionEventTap,
-        kCGHeadInsertEventTap,
-        kCGEventTapOptionDefault,
-        mask,
-        eventTapCallback,
-        NULL
-    );
+    CGEventMask mask =
+        CGEventMaskBit(kCGEventKeyDown) | CGEventMaskBit(kCGEventKeyUp);
+    globalTap = CGEventTapCreate(kCGSessionEventTap, kCGHeadInsertEventTap,
+                                 kCGEventTapOptionDefault, mask,
+                                 eventTapCallback, NULL);
 
     if (!globalTap) {
         return false;
@@ -374,7 +407,8 @@ void iss_destroy(void) {
     if (globalTap) {
         CGEventTapEnable(globalTap, false);
         if (globalSource) {
-            CFRunLoopRemoveSource(CFRunLoopGetMain(), globalSource, kCFRunLoopCommonModes);
+            CFRunLoopRemoveSource(CFRunLoopGetMain(), globalSource,
+                                  kCFRunLoopCommonModes);
             CFRelease(globalSource);
             globalSource = NULL;
         }
@@ -401,7 +435,8 @@ bool iss_get_menubar_space_info(ISSSpaceInfo *info) {
     return load_space_info_for_display(info, false);
 }
 
-static bool iss_switch_with_info(const ISSSpaceInfo *info, ISSDirection direction) {
+static bool iss_switch_with_info(const ISSSpaceInfo *info,
+                                 ISSDirection direction) {
     if (iss_should_block_switch(info, direction)) {
         return false;
     }
@@ -440,8 +475,11 @@ bool iss_switch_to_index(unsigned int targetIndex) {
         return !outOfBounds;
     }
 
-    ISSDirection direction = info.currentIndex < targetIndex ? ISSDirectionRight : ISSDirectionLeft;
-    unsigned int steps = direction == ISSDirectionRight ? (targetIndex - info.currentIndex) : (info.currentIndex - targetIndex);
+    ISSDirection direction =
+        info.currentIndex < targetIndex ? ISSDirectionRight : ISSDirectionLeft;
+    unsigned int steps = direction == ISSDirectionRight
+                             ? (targetIndex - info.currentIndex)
+                             : (info.currentIndex - targetIndex);
 
     for (unsigned int i = 0; i < steps; i++) {
         if (!iss_post_switch_gesture(direction)) {

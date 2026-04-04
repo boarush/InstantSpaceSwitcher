@@ -10,7 +10,8 @@ static void print_usage(const char *progName) {
 
 int main(int argc, char **argv) {
     if (!iss_init()) {
-        fprintf(stderr, "Failed to initialize ISS (event tap). Check accessibility and input monitoring permissions.\n");
+        fprintf(stderr, "Failed to initialize ISS (event tap). Check "
+                        "accessibility and input monitoring permissions.\n");
         return 1;
     }
 
@@ -19,9 +20,11 @@ int main(int argc, char **argv) {
     unsigned int targetIndex = 0;
 
     if (argc > 1) {
-        if (!strcmp(argv[1], "right") || !strcmp(argv[1], "r") || !strcmp(argv[1], "1")) {
+        if (!strcmp(argv[1], "right") || !strcmp(argv[1], "r") ||
+            !strcmp(argv[1], "1")) {
             direction = ISSDirectionRight;
-        } else if (!strcmp(argv[1], "left") || !strcmp(argv[1], "l") || !strcmp(argv[1], "0")) {
+        } else if (!strcmp(argv[1], "left") || !strcmp(argv[1], "l") ||
+                   !strcmp(argv[1], "0")) {
             direction = ISSDirectionLeft;
         } else if (!strcmp(argv[1], "index") || !strcmp(argv[1], "i")) {
             if (argc < 3) {
@@ -53,7 +56,8 @@ int main(int argc, char **argv) {
     }
 
     if (!success) {
-        fprintf(stderr, "Switch request failed. Check space bounds or permissions.\n");
+        fprintf(stderr,
+                "Switch request failed. Check space bounds or permissions.\n");
         iss_destroy();
         return 1;
     }

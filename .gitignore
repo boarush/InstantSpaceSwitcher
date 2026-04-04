@@ -2,3 +2,4 @@
 .vscode/
 *.app
 .DS_Store
+.swiftpm/

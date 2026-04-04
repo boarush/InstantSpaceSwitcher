@@ -12,10 +12,7 @@ bool iss_init(void);
 void iss_destroy(void);
 
 /** @brief The direction to switch spaces towards */
-typedef enum {
-    ISSDirectionLeft = 0,
-    ISSDirectionRight = 1
-} ISSDirection;
+typedef enum { ISSDirectionLeft = 0, ISSDirectionRight = 1 } ISSDirection;
 
 /**
  * @brief Describes the current space state for the active display.
@@ -33,7 +30,8 @@ typedef struct {
 bool iss_switch(ISSDirection direction);
 
 /**
- * @brief Retrieves the current space info for the display where the cursor is located.
+ * @brief Retrieves the current space info for the display where the cursor is
+ * located.
  * @param info Output pointer that receives the info struct.
  * @return true on success, false if unavailable (e.g. API failure)
  */
